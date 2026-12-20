@@ -1,1 +1,264 @@
 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KenyaRide Admin - Vehicle Approval</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#f1f5f3;margin:0;padding:18px;color:#222}
+.container{max-width:750px;margin:25px auto;background:white;padding:22px;border-radius:14px;box-shadow:0 3px 15px #0001}
+h1{color:#078447;text-align:center}
+.subtitle{text-align:center;color:#777}
+input,button{width:100%;padding:13px;margin:8px 0;border-radius:8px;font-size:16px}
+input{border:1px solid #ccc}
+button{border:0;background:#078447;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.secondary{background:#263746}
+.reject{background:#b52b2b}
+.card{border:1px solid #ddd;border-radius:10px;padding:15px;margin:15px 0}
+.card p{margin:8px 0;overflow-wrap:anywhere}
+.actions{display:flex;gap:10px}
+.actions button{flex:1}
+#adminSection{display:none}
+#message{display:none;padding:12px;margin-top:12px;border-radius:8px;overflow-wrap:anywhere}
+.success{background:#e1f5e9;color:#116b36}
+.error{background:#fde8e7;color:#a3221b}
+.info{background:#e8f1fc;color:#174b80}
+.small{text-align:center;color:#777;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>KenyaRide</h1>
+<p class="subtitle">Administrator Vehicle Approval</p>
+
+<div id="loginSection">
+<h3>Admin Login</h3>
+<input id="email" type="email" placeholder="Admin email">
+<input id="password" type="password" placeholder="Admin password">
+<button id="loginButton" onclick="login()">Login as Admin</button>
+</div>
+
+<div id="adminSection">
+<h3>Vehicle Applications</h3>
+<p id="adminName"></p>
+<button onclick="loadVehicles()">Refresh Applications</button>
+<div id="vehicleList"></div>
+<button class="secondary" onclick="logout()">Logout</button>
+</div>
+
+<div id="message"></div>
+</div>
+
+<script>
+const SUPABASE_URL =
+"https://garapmwzkqakzxyaohjt.supabase.co";
+
+const SUPABASE_KEY =
+"sb_publishable_ajIEFIkG9kR8hcikeK7YeA_IC-UsnRF";
+
+const db = window.supabase.createClient(
+SUPABASE_URL,
+SUPABASE_KEY
+);
+
+let currentUser = null;
+
+function message(text,type="info"){
+const box=document.getElementById("message");
+box.textContent=text;
+box.className=type;
+box.style.display="block";
+}
+
+function clearMessage(){
+document.getElementById("message").style.display="none";
+}
+
+async function login(){
+clearMessage();
+
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+
+if(!email || !password){
+message("Enter your admin email and password.","error");
+return;
+}
+
+const button=document.getElementById("loginButton");
+button.disabled=true;
+button.textContent="Logging in...";
+
+try{
+const {data,error}=await db.auth.signInWithPassword({
+email:email,
+password:password
+});
+
+if(error) throw error;
+
+currentUser=data.user;
+await checkAdmin();
+
+}catch(error){
+message("Login failed: "+error.message,"error");
+}finally{
+button.disabled=false;
+button.textContent="Login as Admin";
+}
+}
+
+async function checkAdmin(){
+const {data:profile,error}=await db
+.from("profiles")
+.select("full_name,role")
+.eq("id",currentUser.id)
+.maybeSingle();
+
+if(error){
+message("Admin profile error: "+error.message,"error");
+return;
+}
+
+if(!profile || profile.role!=="admin"){
+message("Access denied. This account is not an administrator.","error");
+await db.auth.signOut();
+currentUser=null;
+return;
+}
+
+document.getElementById("loginSection").style.display="none";
+document.getElementById("adminSection").style.display="block";
+
+document.getElementById("adminName").textContent=
+"Welcome, "+(profile.full_name || "Administrator");
+
+await loadVehicles();
+}
+
+async function loadVehicles(){
+clearMessage();
+
+const list=document.getElementById("vehicleList");
+list.textContent="Loading vehicles...";
+
+const {data:vehicles,error}=await db
+.from("vehicles")
+.select("id,driver_id,vehicle_type,registration_number,make,model,verified,approval_status,created_at")
+.order("created_at",{ascending:false});
+
+if(error){
+list.textContent="";
+message("Could not load vehicles: "+error.message,"error");
+return;
+}
+
+list.textContent="";
+
+if(!vehicles || vehicles.length===0){
+list.textContent="No vehicle applications found.";
+return;
+}
+
+const pending=vehicles.filter(v=>
+v.approval_status==="pending" && !v.verified
+);
+
+if(pending.length===0){
+list.textContent="There are no pending vehicle applications.";
+return;
+}
+
+for(const vehicle of pending){
+const card=document.createElement("div");
+card.className="card";
+
+const details=document.createElement("div");
+
+const title=document.createElement("h3");
+title.textContent=vehicle.registration_number || "Vehicle application";
+details.appendChild(title);
+
+const fields=[
+["Vehicle type",vehicle.vehicle_type],
+["Make",vehicle.make],
+["Model",vehicle.model],
+["Driver ID",vehicle.driver_id],
+["Status","Awaiting approval"]
+];
+
+fields.forEach(([label,value])=>{
+const p=document.createElement("p");
+p.textContent=label+": "+(value || "Not provided");
+details.appendChild(p);
+});
+
+const actions=document.createElement("div");
+actions.className="actions";
+
+const approve=document.createElement("button");
+approve.textContent="Approve";
+approve.onclick=()=>updateVehicle(vehicle.id,"approved",approve);
+
+const reject=document.createElement("button");
+reject.textContent="Reject";
+reject.className="reject";
+reject.onclick=()=>updateVehicle(vehicle.id,"rejected",reject);
+
+actions.appendChild(approve);
+actions.appendChild(reject);
+
+card.appendChild(details);
+card.appendChild(actions);
+list.appendChild(card);
+}
+}
+
+async function updateVehicle(vehicleId,status,button){
+const action=status==="approved"?"approve":"reject";
+
+if(!confirm("Are you sure you want to "+action+" this vehicle?")){
+return;
+}
+
+button.disabled=true;
+
+try{
+const {error}=await db.rpc("admin_set_vehicle_status",{
+p_vehicle_id:vehicleId,
+p_status:status
+});
+
+if(error) throw error;
+
+message("Vehicle "+status+" successfully.","success");
+await loadVehicles();
+
+}catch(error){
+message("Could not update vehicle: "+error.message,"error");
+button.disabled=false;
+}
+}
+
+async function logout(){
+await db.auth.signOut();
+location.reload();
+}
+
+(async function restoreSession(){
+const {data,error}=await db.auth.getSession();
+
+if(!error && data.session){
+currentUser=data.session.user;
+await checkAdmin();
+}
+})();
+</script>
+</body>
+</html>
