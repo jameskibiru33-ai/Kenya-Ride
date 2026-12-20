@@ -3,25 +3,24 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KenyaRide Driver Portal</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#f2f5f8;margin:0;padding:20px;color:#17202a}
+body{font-family:Arial,sans-serif;background:#f1f5f3;margin:0;padding:20px;color:#222}
 .container{max-width:450px;margin:35px auto;background:white;padding:25px;border-radius:14px;box-shadow:0 3px 15px #0001}
-h1{text-align:center;color:#087b45;margin-bottom:5px}
+h1{text-align:center;color:#078447}
 .subtitle{text-align:center;color:#666;margin-bottom:25px}
-h2{font-size:20px}
 input,select,button{width:100%;padding:14px;margin:9px 0;border-radius:8px;font-size:16px}
-input,select{border:1px solid #ccd2d8}
+input,select{border:1px solid #ccc}
 button{border:0;background:#078447;color:white;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.6}
 .secondary{background:#263746}
-#message{padding:12px;border-radius:7px;margin-top:12px;display:none;overflow-wrap:anywhere}
+#vehicleSection{display:none}
+#message{display:none;padding:12px;border-radius:8px;margin-top:12px;overflow-wrap:anywhere}
 .success{background:#e1f5e9;color:#116b36}
 .error{background:#fde8e7;color:#a3221b}
-#vehicleSection{display:none}
 .small{text-align:center;color:#777;font-size:13px}
 </style>
 </head>
@@ -32,27 +31,26 @@ button:disabled{opacity:.6}
 <p class="subtitle">Driver Portal</p>
 
 <div id="loginSection">
-<h2>Driver Login</h2>
-<input id="email" type="email" placeholder="Email address" autocomplete="username">
-<input id="password" type="password" placeholder="Password" autocomplete="current-password">
+<h3>Driver Login</h3>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
 <button id="loginButton" onclick="login()">Login</button>
-<p class="small">Use your existing registered driver account.</p>
+<p class="small">Use your existing driver account.</p>
 </div>
 
 <div id="vehicleSection">
-<h2>Vehicle Registration</h2>
+<h3>Vehicle Registration</h3>
 <p id="driverName"></p>
 
-<label>Vehicle type</label>
 <select id="vehicleType">
 <option value="">Select vehicle type</option>
 <option value="car">Car</option>
 <option value="boda">Boda boda</option>
 </select>
 
-<input id="registrationNumber" placeholder="Registration number e.g. KDA 123A">
-<input id="make" placeholder="Vehicle make e.g. Toyota">
-<input id="model" placeholder="Vehicle model e.g. Vitz">
+<input id="registrationNumber" placeholder="Registration number">
+<input id="make" placeholder="Vehicle make">
+<input id="model" placeholder="Vehicle model">
 
 <button id="saveButton" onclick="saveVehicle()">Submit Vehicle</button>
 <button class="secondary" onclick="logout()">Logout</button>
@@ -63,7 +61,8 @@ button:disabled{opacity:.6}
 
 <script>
 const SUPABASE_URL = "https://garapmwzkqakzxyaohjt.supabase.co";
-const SUPABASE_KEY = "sb_publishable_ajIEFIkG9dR8hcikeK7YeA_IC-UsnRF";
+
+const SUPABASE_KEY = "sb_publishable_ajIEFIkG9kR8hcikeK7YeA_IC-UsnRF";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
@@ -72,7 +71,7 @@ const db = window.supabase.createClient(
 
 let currentUser = null;
 
-function showMessage(message, type = "error") {
+function showMessage(message, type="error") {
   const box = document.getElementById("message");
   box.textContent = message;
   box.className = type;
@@ -99,7 +98,7 @@ async function login() {
   button.textContent = "Logging in...";
 
   try {
-    const { data, error } = await db.auth.signInWithPassword({
+    const {data, error} = await db.auth.signInWithPassword({
       email: email,
       password: password
     });
@@ -109,7 +108,7 @@ async function login() {
     currentUser = data.user;
     await loadDriverProfile();
 
-  } catch (error) {
+  } catch(error) {
     showMessage("Login failed: " + error.message);
   } finally {
     button.disabled = false;
@@ -118,19 +117,19 @@ async function login() {
 }
 
 async function loadDriverProfile() {
-  const { data: profile, error } = await db
+  const {data: profile, error} = await db
     .from("profiles")
     .select("id, full_name, phone, role")
     .eq("id", currentUser.id)
     .maybeSingle();
 
   if (error) {
-    showMessage("Could not load driver profile: " + error.message);
+    showMessage("Profile error: " + error.message);
     return;
   }
 
   if (!profile) {
-    showMessage("No driver profile found for this account. Contact KenyaRide admin.");
+    showMessage("Driver profile not found. Contact admin.");
     return;
   }
 
@@ -148,24 +147,24 @@ async function loadDriverProfile() {
 }
 
 async function loadExistingVehicle() {
-  const { data, error } = await db
+  const {data, error} = await db
     .from("vehicles")
     .select("id, vehicle_type, registration_number, make, model, verified")
     .eq("driver_id", currentUser.id)
     .limit(1);
 
   if (error) {
-    showMessage("Could not check vehicle details: " + error.message);
+    showMessage("Vehicle check error: " + error.message);
     return;
   }
 
   if (data && data.length > 0) {
-    const vehicle = data[0];
+    const v = data[0];
 
-    document.getElementById("vehicleType").value = vehicle.vehicle_type || "";
-    document.getElementById("registrationNumber").value = vehicle.registration_number || "";
-    document.getElementById("make").value = vehicle.make || "";
-    document.getElementById("model").value = vehicle.model || "";
+    document.getElementById("vehicleType").value = v.vehicle_type || "";
+    document.getElementById("registrationNumber").value = v.registration_number || "";
+    document.getElementById("make").value = v.make || "";
+    document.getElementById("model").value = v.model || "";
 
     document.getElementById("vehicleType").disabled = true;
     document.getElementById("registrationNumber").disabled = true;
@@ -173,10 +172,10 @@ async function loadExistingVehicle() {
     document.getElementById("model").disabled = true;
     document.getElementById("saveButton").style.display = "none";
 
-    if (vehicle.verified) {
-      showMessage("Your vehicle has been verified. You can proceed when driver services are activated.", "success");
+    if (v.verified) {
+      showMessage("Your vehicle is verified.", "success");
     } else {
-      showMessage("Your vehicle is submitted and awaiting admin verification.", "success");
+      showMessage("Vehicle submitted. Awaiting admin verification.", "success");
     }
   }
 }
@@ -199,14 +198,14 @@ async function saveVehicle() {
   button.textContent = "Submitting...";
 
   try {
-    const { error } = await db
+    const {error} = await db
       .from("vehicles")
       .insert([{
         driver_id: currentUser.id,
-        vehicle_type: vehicle_type,
-        registration_number: registration_number,
-        make: make,
-        model: model,
+        vehicle_type,
+        registration_number,
+        make,
+        model,
         verified: false
       }]);
 
@@ -215,7 +214,7 @@ async function saveVehicle() {
     showMessage("Vehicle submitted successfully! Await admin verification.", "success");
     await loadExistingVehicle();
 
-  } catch (error) {
+  } catch(error) {
     showMessage("Vehicle submission failed: " + error.message);
   } finally {
     button.disabled = false;
@@ -225,13 +224,11 @@ async function saveVehicle() {
 
 async function logout() {
   await db.auth.signOut();
-  currentUser = null;
   location.reload();
 }
 
-// Restore an existing login session if one is available.
 (async function checkSession() {
-  const { data, error } = await db.auth.getSession();
+  const {data, error} = await db.auth.getSession();
 
   if (!error && data.session) {
     currentUser = data.session.user;
