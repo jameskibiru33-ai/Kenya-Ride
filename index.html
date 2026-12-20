@@ -25,6 +25,10 @@ button{background:#087443;color:white;border:0;padding:14px;border-radius:9px;fo
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #message{padding:10px;border-radius:8px;font-size:14px;white-space:pre-wrap}
 .hidden{display:none}
+.status{background:#edfaf2;padding:13px;border-radius:10px;font-weight:bold;color:#087443}
+.detail{padding:9px 0;border-bottom:1px solid #edf0ed;font-size:14px}
+.detail strong{display:block;margin-bottom:4px;color:#53635a;font-size:12px}
+.phone{color:#087443;font-weight:bold;text-decoration:none}
 </style>
 </head>
 <body>
@@ -32,6 +36,7 @@ button{background:#087443;color:white;border:0;padding:14px;border-radius:9px;fo
  <div class="brand">🇰🇪 Kenya<span>Ride</span></div>
  <p>Move Kenya. Pay fairly. Ride safely.</p>
 </header>
+
 <main>
  <section class="card" id="auth">
   <h2>Welcome to KenyaRide</h2>
@@ -47,16 +52,19 @@ button{background:#087443;color:white;border:0;padding:14px;border-radius:9px;fo
   <input id="password" type="password" placeholder="At least 6 characters">
   <button onclick="signUp()">CREATE ACCOUNT</button>
   <button class="secondary" onclick="signIn()">LOGIN</button>
-  <p><small>Register as a passenger to start. Driver accounts will be added separately.</small></p>
+  <p><small>Register as a passenger to start. Driver accounts are added separately.</small></p>
  </section>
 
  <section class="card hidden" id="booking">
   <h2>Where are you going?</h2>
   <p id="welcome"></p>
+
   <label>Pickup location</label>
   <input id="pickup" placeholder="e.g. Westlands, Nairobi">
+
   <label>Destination</label>
   <input id="destination" placeholder="e.g. Nairobi CBD">
+
   <h3>Choose your ride</h3>
   <div class="grid">
    <div class="vehicle active" id="car" onclick="choose('car')">
@@ -66,15 +74,51 @@ button{background:#087443;color:white;border:0;padding:14px;border-radius:9px;fo
     🏍️<br><b>Boda</b><br><small>KSh 25/km</small>
    </div>
   </div>
+
   <p><small>Final fare will be calculated using distance, time and demand.</small></p>
+
   <label>Payment</label>
   <select id="payment">
    <option value="mpesa">M-Pesa</option>
    <option value="cash">Cash</option>
   </select>
+
   <button onclick="bookRide()">REQUEST RIDE</button>
   <button class="secondary" onclick="logout()">LOG OUT</button>
  </section>
+
+ <section class="card hidden" id="tracking">
+  <h2>Your ride</h2>
+  <div class="status" id="rideStatus">Checking ride status...</div>
+
+  <div class="detail">
+   <strong>Pickup</strong>
+   <span id="ridePickup">-</span>
+  </div>
+  <div class="detail">
+   <strong>Destination</strong>
+   <span id="rideDestination">-</span>
+  </div>
+  <div class="detail">
+   <strong>Driver</strong>
+   <span id="driverName">Waiting for driver</span>
+  </div>
+  <div class="detail">
+   <strong>Driver phone</strong>
+   <span id="driverPhone">Not assigned yet</span>
+  </div>
+  <div class="detail">
+   <strong>Vehicle</strong>
+   <span id="driverVehicle">Not assigned yet</span>
+  </div>
+  <div class="detail">
+   <strong>Registration number</strong>
+   <span id="vehicleRegistration">Not assigned yet</span>
+  </div>
+
+  <p><small>This page automatically checks for ride updates.</small></p>
+ </section>
+
  <div id="message"></div>
 </main>
 
@@ -83,12 +127,16 @@ const SUPABASE_URL='https://garapmwzkqakzxyaohjt.supabase.co';
 const SUPABASE_KEY='sb_publishable_ajIEFIkG9kR8hcikeK7YeA_IC-UsnRF';
 
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
 let rideType='car';
 let currentUser=null;
+let currentRideId=null;
+let ridePoll=null;
 
 function message(text){
  document.getElementById('message').textContent=text;
 }
+
 function choose(type){
  rideType=type;
  document.getElementById('car').classList.toggle('active',type==='car');
@@ -99,6 +147,7 @@ async function createProfile(user){
  const {data,error}=await db.from('profiles')
   .select('id,full_name,role')
   .eq('id',user.id).maybeSingle();
+
  if(error) throw error;
 
  if(!data){
@@ -108,24 +157,37 @@ async function createProfile(user){
    phone:user.user_metadata?.phone || null,
    role:'passenger'
   });
+
   if(insertError) throw insertError;
-  return {full_name:user.user_metadata?.full_name || user.email,role:'passenger'};
+
+  return {
+   full_name:user.user_metadata?.full_name || user.email,
+   role:'passenger'
+  };
  }
+
  return data;
 }
 
 async function showBooking(user){
  try{
   const profile=await createProfile(user);
+
   if(profile.role!=='passenger'){
    message('This account is not registered as a passenger.');
    return;
   }
+
   currentUser=user;
+
   document.getElementById('auth').classList.add('hidden');
   document.getElementById('booking').classList.remove('hidden');
   document.getElementById('welcome').textContent='Hello, '+profile.full_name;
+
   message('Connected to KenyaRide successfully.');
+
+  await loadLatestRide();
+
  }catch(e){
   message('Profile error: '+e.message);
  }
@@ -136,16 +198,24 @@ async function signUp(){
  const phone=document.getElementById('phone').value.trim();
  const email=document.getElementById('email').value.trim();
  const password=document.getElementById('password').value;
+
  if(!name||!email||!phone||password.length<6){
   message('Enter your name, phone, email and a password of at least 6 characters.');
   return;
  }
+
  message('Creating your account...');
+
  const {data,error}=await db.auth.signUp({
   email,password,
   options:{data:{full_name:name,phone}}
  });
- if(error){message(error.message);return;}
+
+ if(error){
+  message(error.message);
+  return;
+ }
+
  if(data.session){
   await showBooking(data.user);
  }else{
@@ -156,30 +226,58 @@ async function signUp(){
 async function signIn(){
  const email=document.getElementById('email').value.trim();
  const password=document.getElementById('password').value;
- if(!email||!password){message('Enter email and password.');return;}
+
+ if(!email||!password){
+  message('Enter email and password.');
+  return;
+ }
+
  message('Logging in...');
+
  const {data,error}=await db.auth.signInWithPassword({email,password});
- if(error){message(error.message);return;}
+
+ if(error){
+  message(error.message);
+  return;
+ }
+
  await showBooking(data.user);
 }
 
 async function logout(){
+ if(ridePoll){
+  clearInterval(ridePoll);
+  ridePoll=null;
+ }
+
  await db.auth.signOut();
+
  currentUser=null;
+ currentRideId=null;
+
  document.getElementById('booking').classList.add('hidden');
+ document.getElementById('tracking').classList.add('hidden');
  document.getElementById('auth').classList.remove('hidden');
+
  message('You have logged out.');
 }
 
 async function bookRide(){
- if(!currentUser){message('Please log in first.');return;}
+ if(!currentUser){
+  message('Please log in first.');
+  return;
+ }
+
  const pickup=document.getElementById('pickup').value.trim();
  const destination=document.getElementById('destination').value.trim();
+
  if(!pickup||!destination){
   message('Enter your pickup and destination.');
   return;
  }
+
  message('Sending ride request...');
+
  const {data,error}=await db.from('rides').insert({
   passenger_id:currentUser.id,
   vehicle_type:rideType,
@@ -188,9 +286,111 @@ async function bookRide(){
   status:'requested'
  }).select().single();
 
- if(error){message('Ride request error: '+error.message);return;}
- message('Ride request submitted successfully! Reference: '+data.id+
- '\nWe will connect driver matching next.');
+ if(error){
+  message('Ride request error: '+error.message);
+  return;
+ }
+
+ currentRideId=data.id;
+
+ document.getElementById('tracking').classList.remove('hidden');
+
+ message('Ride request submitted successfully!');
+
+ await refreshRideDetails();
+
+ startRideUpdates();
+}
+
+async function loadLatestRide(){
+ const {data,error}=await db.from('rides')
+  .select('id')
+  .eq('passenger_id',currentUser.id)
+  .order('created_at',{ascending:false})
+  .limit(1)
+  .maybeSingle();
+
+ if(error){
+  message('Could not load your previous ride: '+error.message);
+  return;
+ }
+
+ if(data){
+  currentRideId=data.id;
+  document.getElementById('tracking').classList.remove('hidden');
+  await refreshRideDetails();
+  startRideUpdates();
+ }
+}
+
+async function refreshRideDetails(){
+ if(!currentRideId) return;
+
+ const {data,error}=await db.rpc('passenger_ride_details',{
+  p_ride_id:currentRideId
+ });
+
+ if(error){
+  message('Ride update error: '+error.message);
+  return;
+ }
+
+ const ride=Array.isArray(data)?data[0]:data;
+
+ if(!ride){
+  message('Ride details are not available yet.');
+  return;
+ }
+
+ const statusNames={
+  requested:'Finding a driver for your ride...',
+  accepted:'Driver accepted your ride.',
+  ongoing:'Your trip is in progress.',
+  completed:'Your trip is completed.',
+  cancelled:'This ride was cancelled.'
+ };
+
+ document.getElementById('rideStatus').textContent=
+  statusNames[ride.ride_status] || ride.ride_status || 'Status unavailable';
+
+ document.getElementById('ridePickup').textContent=
+  ride.pickup_address || '-';
+
+ document.getElementById('rideDestination').textContent=
+  ride.destination_address || '-';
+
+ document.getElementById('driverName').textContent=
+  ride.driver_name || 'Waiting for driver';
+
+ const phoneBox=document.getElementById('driverPhone');
+ phoneBox.replaceChildren();
+
+ if(ride.driver_phone){
+  const phoneLink=document.createElement('a');
+  phoneLink.className='phone';
+  phoneLink.href='tel:'+ride.driver_phone;
+  phoneLink.textContent=ride.driver_phone;
+  phoneBox.appendChild(phoneLink);
+ }else{
+  phoneBox.textContent='Not assigned yet';
+ }
+
+ const vehicle=[ride.vehicle_make,ride.vehicle_model]
+  .filter(Boolean).join(' ');
+
+ document.getElementById('driverVehicle').textContent=
+  vehicle || 'Not assigned yet';
+
+ document.getElementById('vehicleRegistration').textContent=
+  ride.registration_number || 'Not assigned yet';
+}
+
+function startRideUpdates(){
+ if(ridePoll) clearInterval(ridePoll);
+
+ ridePoll=setInterval(()=>{
+  refreshRideDetails();
+ },5000);
 }
 
 db.auth.getSession().then(({data})=>{
