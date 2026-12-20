@@ -3,121 +3,89 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KenyaRide Driver Portal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KenyaRide Driver Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
 *{box-sizing:border-box}
-body{
-  font-family:Arial,sans-serif;
-  background:#f1f5f3;
-  margin:0;
-  padding:20px;
-  color:#222;
-}
-.container{
-  max-width:460px;
-  margin:30px auto;
-  background:white;
-  padding:25px;
-  border-radius:14px;
-  box-shadow:0 3px 15px #0001;
-}
-h1{text-align:center;color:#078447}
-.subtitle{text-align:center;color:#777;margin-bottom:25px}
-h2{font-size:21px}
-input,select,button{
-  width:100%;
-  padding:14px;
-  margin:9px 0;
-  border-radius:8px;
-  font-size:16px;
-}
-input,select{border:1px solid #ccc}
-button{
-  border:0;
-  background:#078447;
-  color:white;
-  font-weight:bold;
-  cursor:pointer;
-}
-button:disabled{opacity:.6}
-.secondary{background:#263746}
-.test{background:#e9f3ed;color:#087b45;border:1px solid #078447}
-#vehicleSection{display:none}
-#message{
-  display:none;
-  padding:13px;
-  border-radius:8px;
-  margin-top:14px;
-  overflow-wrap:anywhere;
-  line-height:1.5;
-}
+body{margin:0;background:#f1f5f3;font-family:Arial,sans-serif;color:#222}
+header{background:#087b45;color:white;padding:20px;text-align:center}
+header h1{margin:0;font-size:25px}
+header p{margin:6px 0 0}
+.container{max-width:650px;margin:20px auto;padding:15px}
+.card{background:white;padding:19px;margin-bottom:15px;border-radius:13px;box-shadow:0 2px 10px #0001}
+h2{font-size:19px;margin-top:0}
+input{width:100%;padding:13px;margin:8px 0;border:1px solid #ccc;border-radius:8px;font-size:16px}
+button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:8px;background:#087b45;color:white;font-weight:bold;font-size:15px;cursor:pointer}
+button:disabled{opacity:.5}
+.offline{background:#555}
+.reject{background:#a52b2b}
+.blue{background:#245c9c}
+.onlineStatus{color:#078447;font-weight:bold}
+.offlineStatus{color:#b52b2b;font-weight:bold}
+.ride{border:1px solid #ddd;border-radius:10px;padding:14px;margin:12px 0}
+.fare{font-size:23px;color:#087b45;font-weight:bold}
+.small{font-size:13px;color:#777}
+#dashboard,#message{display:none}
+#message{padding:13px;border-radius:8px;margin-bottom:12px;overflow-wrap:anywhere}
 .success{background:#e1f5e9;color:#116b36}
 .error{background:#fde8e7;color:#a3221b}
 .info{background:#e8f1fc;color:#174b80}
-.small{text-align:center;color:#777;font-size:13px}
 </style>
 </head>
 
 <body>
+
+<header>
+<h1>KENYARIDE</h1>
+<p>Driver Dashboard</p>
+</header>
+
 <div class="container">
 
-<h1>KenyaRide</h1>
-<p class="subtitle">Driver Portal</p>
-
-<div id="loginSection">
-  <h2>Driver Login</h2>
-
-  <input id="email" type="email"
-    placeholder="Registered email address">
-
-  <input id="password" type="password"
-    placeholder="Password">
-
-  <button id="loginButton" onclick="login()">
-    Login
-  </button>
-
-  <button class="test" id="testButton"
-    onclick="testConnection()">
-    Test Supabase Connection
-  </button>
-
-  <p class="small">
-    Use your existing registered driver account.
-  </p>
+<div class="card" id="loginSection">
+<h2>Driver Login</h2>
+<input id="email" type="email" placeholder="Driver email">
+<input id="password" type="password" placeholder="Password">
+<button id="loginButton" onclick="login()">Login</button>
 </div>
 
-<div id="vehicleSection">
-  <h2>Vehicle Registration</h2>
+<div id="dashboard">
 
-  <p id="driverName"></p>
+<div class="card">
+<h2 id="welcome">Welcome Driver</h2>
+<p>Vehicle: <strong id="vehicleName">Loading...</strong></p>
+<p>Registration: <strong id="vehicleNumber">Loading...</strong></p>
+<p>Verification: <strong id="verification">Checking...</strong></p>
+</div>
 
-  <label>Vehicle type</label>
-  <select id="vehicleType">
-    <option value="">Select vehicle type</option>
-    <option value="car">Car</option>
-    <option value="boda">Boda boda</option>
-  </select>
+<div class="card">
+<h2>Driver Availability</h2>
+<p id="onlineText" class="offlineStatus">OFFLINE</p>
+<button id="onlineButton" onclick="toggleOnline()">GO ONLINE</button>
+<p class="small">Go online to receive passenger requests.</p>
+</div>
 
-  <input id="registrationNumber"
-    placeholder="Registration number e.g. KDA 123A">
+<div class="card">
+<h2>Passenger Requests</h2>
+<div id="requests">
+<p class="small">Go online to receive requests.</p>
+</div>
+</div>
 
-  <input id="make"
-    placeholder="Vehicle make e.g. Toyota">
+<div class="card">
+<h2>My Active Trip</h2>
+<div id="activeTrip">
+<p class="small">No active trip.</p>
+</div>
+</div>
 
-  <input id="model"
-    placeholder="Vehicle model e.g. Vitz">
+<div class="card">
+<button class="blue" onclick="refreshDashboard()">Refresh Dashboard</button>
+<button class="offline" onclick="logout()">Logout</button>
+</div>
 
-  <button id="saveButton" onclick="saveVehicle()">
-    Submit Vehicle
-  </button>
-
-  <button class="secondary" onclick="logout()">
-    Logout
-  </button>
 </div>
 
 <div id="message"></div>
@@ -126,253 +94,436 @@ button:disabled{opacity:.6}
 
 <script>
 const SUPABASE_URL =
-  "https://garapmwzkqakzxyaohjt.supabase.co";
+"https://garapmwzkqakzxyaohjt.supabase.co";
 
 const SUPABASE_KEY =
-  "sb_publishable_ajIEFIkG9kR8hcikeK7YeA_IC-UsnRF";
+"sb_publishable_ajIEFIkG9kR8hcikeK7YeA_IC-UsnRF";
 
 const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
+SUPABASE_URL,
+SUPABASE_KEY
 );
 
-let currentUser = null;
+let currentUser=null;
+let vehicle=null;
+let isOnline=false;
+let dismissedRides=new Set();
+let refreshTimer=null;
+let busy=false;
 
-function showMessage(message,type="info"){
-  const box=document.getElementById("message");
-  box.textContent=message;
-  box.className=type;
-  box.style.display="block";
+function showMessage(text,type="info"){
+const box=document.getElementById("message");
+box.textContent=text;
+box.className=type;
+box.style.display="block";
 }
 
-function hideMessage(){
-  document.getElementById("message").style.display="none";
-}
-
-async function testConnection(){
-  hideMessage();
-
-  const button=document.getElementById("testButton");
-  button.disabled=true;
-  button.textContent="Testing connection...";
-
-  try{
-    const response=await fetch(
-      SUPABASE_URL+"/auth/v1/health",
-      {
-        method:"GET",
-        headers:{
-          "apikey":SUPABASE_KEY
-        }
-      }
-    );
-
-    const result=await response.text();
-
-    if(response.ok){
-      showMessage(
-        "Supabase connection successful! The API key is accepted. Now try logging in.",
-        "success"
-      );
-    }else{
-      showMessage(
-        "Supabase returned HTTP "+response.status+
-        ". Response: "+result,
-        "error"
-      );
-    }
-
-  }catch(error){
-    showMessage(
-      "Connection error: "+error.message,
-      "error"
-    );
-  }finally{
-    button.disabled=false;
-    button.textContent="Test Supabase Connection";
-  }
+function clearMessage(){
+document.getElementById("message").style.display="none";
 }
 
 async function login(){
-  hideMessage();
+clearMessage();
 
-  const email=document.getElementById("email").value.trim();
-  const password=document.getElementById("password").value;
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
 
-  if(!email || !password){
-    showMessage("Enter your email and password.","error");
-    return;
-  }
-
-  const button=document.getElementById("loginButton");
-  button.disabled=true;
-  button.textContent="Logging in...";
-
-  try{
-    const {data,error}=await db.auth.signInWithPassword({
-      email:email,
-      password:password
-    });
-
-    if(error) throw error;
-
-    currentUser=data.user;
-
-    await loadDriverProfile();
-
-  }catch(error){
-    showMessage("Login failed: "+error.message,"error");
-  }finally{
-    button.disabled=false;
-    button.textContent="Login";
-  }
+if(!email || !password){
+showMessage("Enter your email and password.","error");
+return;
 }
 
-async function loadDriverProfile(){
-  const {data:profile,error}=await db
-    .from("profiles")
-    .select("id,full_name,phone,role")
-    .eq("id",currentUser.id)
-    .maybeSingle();
+const button=document.getElementById("loginButton");
+button.disabled=true;
+button.textContent="Logging in...";
 
-  if(error){
-    showMessage("Profile error: "+error.message,"error");
-    return;
-  }
+try{
+const {data,error}=await db.auth.signInWithPassword({
+email,password
+});
 
-  if(!profile){
-    showMessage(
-      "No driver profile found. Please contact KenyaRide admin.",
-      "error"
-    );
-    return;
-  }
+if(error) throw error;
 
-  if(profile.role!=="driver"){
-    showMessage(
-      "This account is not registered as a driver.",
-      "error"
-    );
-    return;
-  }
+currentUser=data.user;
+await initializeDashboard();
 
-  document.getElementById("loginSection").style.display="none";
-  document.getElementById("vehicleSection").style.display="block";
-
-  document.getElementById("driverName").textContent=
-    "Welcome, "+(profile.full_name || "Driver");
-
-  await loadExistingVehicle();
+}catch(error){
+showMessage("Login failed: "+error.message,"error");
+}finally{
+button.disabled=false;
+button.textContent="Login";
+}
 }
 
-async function loadExistingVehicle(){
-  const {data,error}=await db
-    .from("vehicles")
-    .select("id,vehicle_type,registration_number,make,model,verified")
-    .eq("driver_id",currentUser.id)
-    .limit(1);
+async function initializeDashboard(){
+clearMessage();
 
-  if(error){
-    showMessage("Vehicle check error: "+error.message,"error");
-    return;
-  }
+const {data:profile,error}=await db
+.from("profiles")
+.select("full_name,role")
+.eq("id",currentUser.id)
+.maybeSingle();
 
-  if(data && data.length>0){
-    const v=data[0];
+if(error) throw error;
 
-    document.getElementById("vehicleType").value=v.vehicle_type || "";
-    document.getElementById("registrationNumber").value=
-      v.registration_number || "";
-    document.getElementById("make").value=v.make || "";
-    document.getElementById("model").value=v.model || "";
-
-    document.getElementById("vehicleType").disabled=true;
-    document.getElementById("registrationNumber").disabled=true;
-    document.getElementById("make").disabled=true;
-    document.getElementById("model").disabled=true;
-
-    document.getElementById("saveButton").style.display="none";
-
-    if(v.verified){
-      showMessage("Your vehicle is verified.","success");
-    }else{
-      showMessage(
-        "Your vehicle is submitted and awaiting admin verification.",
-        "success"
-      );
-    }
-  }
+if(!profile || profile.role!=="driver"){
+throw new Error("This account is not registered as a driver.");
 }
 
-async function saveVehicle(){
-  hideMessage();
+const {data:vehicles,error:vehicleError}=await db
+.from("vehicles")
+.select("id,vehicle_type,registration_number,make,model,verified,approval_status")
+.eq("driver_id",currentUser.id)
+.eq("verified",true)
+.limit(1);
 
-  const vehicle_type=
-    document.getElementById("vehicleType").value;
+if(vehicleError) throw vehicleError;
 
-  const registration_number=
-    document.getElementById("registrationNumber")
-    .value.trim().toUpperCase();
+if(!vehicles || vehicles.length===0){
+throw new Error("Your vehicle has not yet been verified by admin.");
+}
 
-  const make=
-    document.getElementById("make").value.trim();
+vehicle=vehicles[0];
 
-  const model=
-    document.getElementById("model").value.trim();
+document.getElementById("welcome").textContent=
+"Welcome, "+(profile.full_name || "Driver");
 
-  if(!vehicle_type || !registration_number || !make || !model){
-    showMessage("Please fill in all vehicle details.","error");
-    return;
-  }
+document.getElementById("vehicleName").textContent=
+(vehicle.make || "")+" "+(vehicle.model || "");
 
-  const button=document.getElementById("saveButton");
-  button.disabled=true;
-  button.textContent="Submitting...";
+document.getElementById("vehicleNumber").textContent=
+vehicle.registration_number || "";
 
-  try{
-    const {error}=await db
-      .from("vehicles")
-      .insert([{
-        driver_id:currentUser.id,
-        vehicle_type:vehicle_type,
-        registration_number:registration_number,
-        make:make,
-        model:model,
-        verified:false
-      }]);
+document.getElementById("verification").textContent=
+"VERIFIED ✓";
 
-    if(error) throw error;
+document.getElementById("loginSection").style.display="none";
+document.getElementById("dashboard").style.display="block";
 
-    showMessage(
-      "Vehicle submitted successfully! Await admin verification.",
-      "success"
-    );
+await loadOnlineStatus();
+await refreshDashboard();
 
-    await loadExistingVehicle();
+if(refreshTimer) clearInterval(refreshTimer);
 
-  }catch(error){
-    showMessage(
-      "Vehicle submission failed: "+error.message,
-      "error"
-    );
-  }finally{
-    button.disabled=false;
-    button.textContent="Submit Vehicle";
-  }
+refreshTimer=setInterval(()=>{
+if(currentUser && isOnline && !busy){
+refreshDashboard();
+}
+},5000);
+}
+
+async function loadOnlineStatus(){
+const {data,error}=await db
+.from("driver_status")
+.select("is_online")
+.eq("driver_id",currentUser.id)
+.maybeSingle();
+
+if(error) throw error;
+
+isOnline=data ? data.is_online : false;
+updateOnlineDisplay();
+}
+
+function updateOnlineDisplay(){
+const text=document.getElementById("onlineText");
+const button=document.getElementById("onlineButton");
+
+text.textContent=isOnline?"ONLINE":"OFFLINE";
+text.className=isOnline?"onlineStatus":"offlineStatus";
+
+button.textContent=isOnline?"GO OFFLINE":"GO ONLINE";
+button.className=isOnline?"offline":"";
+}
+
+async function toggleOnline(){
+if(busy) return;
+
+busy=true;
+const button=document.getElementById("onlineButton");
+button.disabled=true;
+
+try{
+const {data:existing,error:readError}=await db
+.from("driver_status")
+.select("driver_id")
+.eq("driver_id",currentUser.id)
+.maybeSingle();
+
+if(readError) throw readError;
+
+const nextStatus=!isOnline;
+
+if(existing){
+const {error}=await db
+.from("driver_status")
+.update({
+is_online:nextStatus,
+updated_at:new Date().toISOString()
+})
+.eq("driver_id",currentUser.id);
+
+if(error) throw error;
+
+}else{
+const {error}=await db
+.from("driver_status")
+.insert({
+driver_id:currentUser.id,
+is_online:nextStatus,
+updated_at:new Date().toISOString()
+});
+
+if(error) throw error;
+}
+
+isOnline=nextStatus;
+updateOnlineDisplay();
+
+showMessage(
+isOnline?"You are now ONLINE.":"You are now OFFLINE.",
+"success"
+);
+
+await refreshDashboard();
+
+}catch(error){
+showMessage("Status update failed: "+error.message,"error");
+}finally{
+busy=false;
+button.disabled=false;
+}
+}
+
+async function refreshDashboard(){
+if(!currentUser || !vehicle) return;
+
+try{
+await loadActiveTrip();
+
+if(isOnline){
+await loadRequests();
+}else{
+document.getElementById("requests").textContent=
+"You are offline. Go online to receive requests.";
+}
+}catch(error){
+showMessage("Dashboard error: "+error.message,"error");
+}
+}
+
+async function loadRequests(){
+const {data,error}=await db
+.from("rides")
+.select("id,vehicle_type,pickup_address,destination_address,fare,created_at")
+.eq("status","requested")
+.is("driver_id",null)
+.eq("vehicle_type",vehicle.vehicle_type)
+.order("created_at",{ascending:true});
+
+if(error) throw error;
+
+const container=document.getElementById("requests");
+container.replaceChildren();
+
+const available=(data || []).filter(
+ride=>!dismissedRides.has(ride.id)
+);
+
+if(available.length===0){
+container.textContent="Waiting for passenger requests...";
+return;
+}
+
+available.forEach(ride=>{
+const card=document.createElement("div");
+card.className="ride";
+
+const heading=document.createElement("h3");
+heading.textContent="New Ride Request";
+card.appendChild(heading);
+
+addText(card,"Pickup: ",ride.pickup_address);
+addText(card,"Destination: ",ride.destination_address);
+
+const fare=document.createElement("p");
+fare.className="fare";
+fare.textContent="KSh "+Number(ride.fare || 0).toLocaleString("en-KE");
+card.appendChild(fare);
+
+const accept=document.createElement("button");
+accept.textContent="ACCEPT RIDE";
+accept.onclick=()=>acceptRide(ride.id);
+card.appendChild(accept);
+
+const dismiss=document.createElement("button");
+dismiss.textContent="NOT NOW";
+dismiss.className="reject";
+dismiss.onclick=()=>{
+dismissedRides.add(ride.id);
+card.remove();
+};
+card.appendChild(dismiss);
+
+container.appendChild(card);
+});
+}
+
+function addText(parent,label,value){
+const p=document.createElement("p");
+const strong=document.createElement("strong");
+strong.textContent=label;
+p.appendChild(strong);
+p.appendChild(document.createTextNode(value || "Not provided"));
+parent.appendChild(p);
+}
+
+async function acceptRide(rideId){
+if(busy) return;
+
+busy=true;
+
+try{
+const {error}=await db.rpc("accept_ride",{
+p_ride_id:rideId
+});
+
+if(error) throw error;
+
+showMessage("Ride accepted successfully!","success");
+
+await refreshDashboard();
+
+}catch(error){
+showMessage("Could not accept ride: "+error.message,"error");
+await refreshDashboard();
+}finally{
+busy=false;
+}
+}
+
+async function loadActiveTrip(){
+const {data,error}=await db
+.from("rides")
+.select("id,pickup_address,destination_address,fare,status")
+.eq("driver_id",currentUser.id)
+.in("status",["accepted","ongoing"])
+.order("created_at",{ascending:false})
+.limit(1);
+
+if(error) throw error;
+
+const container=document.getElementById("activeTrip");
+container.replaceChildren();
+
+if(!data || data.length===0){
+container.textContent="No active trip.";
+return;
+}
+
+const ride=data[0];
+
+const title=document.createElement("h3");
+title.textContent=ride.status==="accepted"?"Accepted Trip":"Trip In Progress";
+container.appendChild(title);
+
+addText(container,"Pickup: ",ride.pickup_address);
+addText(container,"Destination: ",ride.destination_address);
+
+const fare=document.createElement("p");
+fare.className="fare";
+fare.textContent="KSh "+Number(ride.fare || 0).toLocaleString("en-KE");
+container.appendChild(fare);
+
+if(ride.status==="accepted"){
+const start=document.createElement("button");
+start.textContent="START TRIP";
+start.onclick=()=>changeRideStatus(ride.id,"ongoing");
+container.appendChild(start);
+}
+
+if(ride.status==="ongoing"){
+const complete=document.createElement("button");
+complete.textContent="COMPLETE TRIP";
+complete.onclick=()=>changeRideStatus(ride.id,"completed");
+container.appendChild(complete);
+}
+}
+
+async function changeRideStatus(rideId,status){
+if(busy) return;
+
+const action=status==="ongoing"?"start":"complete";
+
+if(!confirm("Are you sure you want to "+action+" this trip?")){
+return;
+}
+
+busy=true;
+
+try{
+const {error}=await db
+.from("rides")
+.update({status:status})
+.eq("id",rideId)
+.eq("driver_id",currentUser.id);
+
+if(error) throw error;
+
+showMessage(
+status==="ongoing"?"Trip started!":"Trip completed successfully!",
+"success"
+);
+
+await refreshDashboard();
+
+}catch(error){
+showMessage("Trip update failed: "+error.message,"error");
+}finally{
+busy=false;
+}
 }
 
 async function logout(){
-  await db.auth.signOut();
-  location.reload();
+if(refreshTimer) clearInterval(refreshTimer);
+
+try{
+if(isOnline){
+const {error}=await db
+.from("driver_status")
+.update({
+is_online:false,
+updated_at:new Date().toISOString()
+})
+.eq("driver_id",currentUser.id);
+
+if(error){
+showMessage("Could not go offline: "+error.message,"error");
+return;
+}
+}
+
+await db.auth.signOut();
+location.reload();
+
+}catch(error){
+showMessage("Logout failed: "+error.message,"error");
+}
 }
 
 (async function restoreSession(){
-  const {data,error}=await db.auth.getSession();
+try{
+const {data,error}=await db.auth.getSession();
 
-  if(!error && data.session){
-    currentUser=data.session.user;
-    await loadDriverProfile();
-  }
+if(error) throw error;
+
+if(data.session){
+currentUser=data.session.user;
+await initializeDashboard();
+}
+}catch(error){
+showMessage(error.message,"error");
+}
 })();
 </script>
 </body>
